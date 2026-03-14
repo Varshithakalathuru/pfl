@@ -1,0 +1,15 @@
+resolver: lts-21.25
+
+packages:
+  - .
+
+extra-deps: []
+
+ghc-options:
+  "$everything": -haddock
+
+# Run with:
+#   cd backend && stack build && stack exec solar-analytics
+#
+# Or with cabal:
+#   cd backend && cabal build && cabal run solar-analytics

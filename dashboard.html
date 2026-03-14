@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Solar Analytics — Live Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#07080f;
+  --layer1:#0c0e1a;
+  --layer2:#111320;
+  --layer3:#161929;
+  --gold:#f5a623;
+  --gold2:#ffd166;
+  --gold3:#fff1c2;
+  --teal:#00d4aa;
+  --teal2:#00ffcc;
+  --pink:#ff6b9d;
+  --blue:#4d9fff;
+  --purple:#a78bfa;
+  --text:#eef0ff;
+  --muted:#525870;
+  --muted2:#333650;
+  --border:rgba(255,255,255,.06);
+  --border-g:rgba(245,166,35,.14);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Outfit',sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── Animated star field ── */
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+.star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--d,3s) ease-in-out infinite var(--delay,0s);}
+@keyframes twinkle{0%,100%{opacity:var(--lo,.1)}50%{opacity:var(--hi,.6)}}
+
+/* ── Glowing orbs ── */
+.orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(80px);}
+.orb1{width:500px;height:500px;background:radial-gradient(circle,rgba(245,166,35,.12),transparent 70%);top:-100px;left:-100px;animation:orbFloat 12s ease-in-out infinite;}
+.orb2{width:400px;height:400px;background:radial-gradient(circle,rgba(0,212,170,.10),transparent 70%);bottom:-80px;right:-80px;animation:orbFloat 16s ease-in-out infinite reverse;}
+.orb3{width:300px;height:300px;background:radial-gradient(circle,rgba(167,139,250,.08),transparent 70%);top:40%;left:60%;animation:orbFloat 20s ease-in-out infinite 4s;}
+@keyframes orbFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,20px)}}
+
+/* ── HEADER ── */
+header{
+  position:sticky;top:0;z-index:300;
+  height:68px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 48px;
+  background:rgba(7,8,15,.85);
+  backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+}
+header::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),var(--teal),transparent);
+  opacity:.3;
+}
+
+.logo{
+  display:flex;align-items:center;gap:14px;
+}
+.logo-sun{
+  position:relative;
+  width:38px;height:38px;
+}
+.logo-sun svg{
+  width:38px;height:38px;
+  animation:spinSlow 20s linear infinite;
+}
+@keyframes spinSlow{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.logo-sun-core{
+  position:absolute;inset:8px;
+  border-radius:50%;
+  background:radial-gradient(circle,var(--gold2),var(--gold));
+  box-shadow:0 0 20px var(--gold),0 0 40px rgba(245,166,35,.4);
+  animation:pulse-core 2.5s ease-in-out infinite;
+}
+@keyframes pulse-core{0%,100%{box-shadow:0 0 20px var(--gold),0 0 40px rgba(245,166,35,.4)}50%{box-shadow:0 0 30px var(--gold),0 0 60px rgba(245,166,35,.6)}}
+
+.logo-text{
+  font-weight:700;font-size:1.15rem;letter-spacing:-.02em;
+  color:var(--text);
+}
+.logo-text span{
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.logo-sub{font-size:.6rem;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin-top:1px;}
+
+.header-center{
+  display:flex;align-items:center;gap:6px;
+}
+.nav-pill{
+  padding:7px 16px;border-radius:100px;
+  font-size:.75rem;font-weight:500;
+  color:var(--muted);cursor:pointer;
+  transition:all .2s;border:1px solid transparent;
+  letter-spacing:.02em;
+}
+.nav-pill:hover,.nav-pill.active{
+  background:rgba(245,166,35,.08);
+  border-color:var(--border-g);
+  color:var(--gold);
+}
+
+.header-right{display:flex;align-items:center;gap:16px;}
+
+.live-badge{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 16px;border-radius:100px;
+  background:rgba(0,212,170,.07);
+  border:1px solid rgba(0,212,170,.2);
+  font-family:'Space Mono',monospace;
+  font-size:.65rem;letter-spacing:.12em;
+  color:var(--teal);
+}
+.live-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--teal);
+  box-shadow:0 0 8px var(--teal);
+  animation:livePulse 1.5s ease-in-out infinite;
+}
+@keyframes livePulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.7);opacity:.4}}
+
+#clock{
+  font-family:'Space Mono',monospace;
+  font-size:.7rem;color:var(--muted);
+  letter-spacing:.05em;
+}
+
+/* ── HERO BANNER ── */
+.hero{
+  position:relative;z-index:1;
+  padding:52px 48px 36px;
+  display:flex;align-items:flex-end;justify-content:space-between;
+  gap:24px;
+}
+.hero-left{}
+.hero-eyebrow{
+  font-size:.65rem;letter-spacing:.25em;text-transform:uppercase;
+  color:var(--gold);opacity:.8;margin-bottom:10px;
+  display:flex;align-items:center;gap:8px;
+}
+.hero-eyebrow::before{content:'';width:24px;height:1px;background:var(--gold);}
+.hero-title{
+  font-size:clamp(2rem,4vw,3.2rem);
+  font-weight:900;line-height:1.05;
+  letter-spacing:-.03em;
+  color:var(--text);
+  margin-bottom:12px;
+}
+.hero-title .hl{
+  background:linear-gradient(135deg,var(--gold),var(--gold2),var(--teal));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero-desc{
+  font-size:.88rem;color:var(--muted);
+  font-weight:300;max-width:440px;line-height:1.7;
+}
+.hero-right{
+  display:flex;gap:24px;flex-shrink:0;
+}
+.hero-stat{
+  text-align:right;
+}
+.hs-val{
+  font-family:'Space Mono',monospace;
+  font-size:1.6rem;font-weight:700;
+  color:var(--teal);
+  line-height:1;
+}
+.hs-lbl{font-size:.62rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+
+/* ── MAIN ── */
+main{position:relative;z-index:1;padding:0 48px 64px;}
+
+/* ── Section label ── */
+.sl{
+  display:flex;align-items:center;gap:14px;
+  margin-bottom:18px;margin-top:36px;
+}
+.sl-text{
+  font-size:.6rem;font-weight:600;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--muted);
+  white-space:nowrap;
+}
+.sl-line{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent);}
+
+/* ── KPI GRID ── */
+.kpi-grid{
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:14px;
+  margin-bottom:6px;
+}
+
+.kpi{
+  position:relative;
+  background:var(--layer1);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:24px 22px 20px;
+  overflow:hidden;
+  transition:transform .25s,border-color .25s;
+  cursor:default;
+  group:true;
+}
+.kpi::before{
+  content:'';position:absolute;
+  inset:0;border-radius:20px;
+  background:var(--kpi-glow,transparent);
+  opacity:0;transition:opacity .3s;
+  pointer-events:none;
+}
+.kpi:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.12);}
+.kpi:hover::before{opacity:1;}
+
+.kpi[data-c="gold"]{--kpi-glow:radial-gradient(circle at 0% 0%,rgba(245,166,35,.08),transparent 60%);}
+.kpi[data-c="teal"]{--kpi-glow:radial-gradient(circle at 0% 0%,rgba(0,212,170,.08),transparent 60%);}
+.kpi[data-c="pink"]{--kpi-glow:radial-gradient(circle at 0% 0%,rgba(255,107,157,.08),transparent 60%);}
+.kpi[data-c="blue"]{--kpi-glow:radial-gradient(circle at 0% 0%,rgba(77,159,255,.08),transparent 60%);}
+.kpi[data-c="purple"]{--kpi-glow:radial-gradient(circle at 0% 0%,rgba(167,139,250,.08),transparent 60%);}
+
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.kpi-icon-wrap{
+  width:38px;height:38px;border-radius:12px;
+  display:grid;place-items:center;
+  font-size:16px;
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--border);
+}
+.kpi-trend{
+  font-family:'Space Mono',monospace;
+  font-size:.58rem;font-weight:700;
+  padding:3px 7px;border-radius:100px;
+}
+.up{background:rgba(0,212,170,.12);color:var(--teal);}
+.dn{background:rgba(255,82,82,.12);color:#ff5252;}
+.fl{background:rgba(255,255,255,.06);color:var(--muted);}
+
+.kpi-val{
+  font-family:'Space Mono',monospace;
+  font-size:1.8rem;font-weight:700;
+  line-height:1;
+  margin-bottom:6px;
+  transition:all .4s;
+}
+.kpi-val.gold{color:var(--gold);}
+.kpi-val.teal{color:var(--teal);}
+.kpi-val.pink{color:var(--pink);}
+.kpi-val.blue{color:var(--blue);}
+.kpi-val.purple{color:var(--purple);}
+.kpi-val.warn{color:var(--gold2);}
+.kpi-val.danger{color:#ff5252;}
+
+.kpi-unit{font-size:.65rem;font-weight:400;color:var(--muted);margin-left:3px;font-family:'Outfit',sans-serif;}
+.kpi-label{font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;}
+
+/* accent line at bottom of card */
+.kpi::after{
+  content:'';position:absolute;
+  bottom:0;left:20%;right:20%;height:2px;
+  border-radius:100px;
+  background:linear-gradient(90deg,transparent,var(--kpi-accent,rgba(255,255,255,.1)),transparent);
+  opacity:.6;
+}
+.kpi[data-c="gold"]::after{--kpi-accent:var(--gold);}
+.kpi[data-c="teal"]::after{--kpi-accent:var(--teal);}
+.kpi[data-c="pink"]::after{--kpi-accent:var(--pink);}
+.kpi[data-c="blue"]::after{--kpi-accent:var(--blue);}
+.kpi[data-c="purple"]::after{--kpi-accent:var(--purple);}
+
+/* ── CHART CARDS ── */
+.charts-main{
+  display:grid;
+  grid-template-columns:1.8fr 1fr;
+  gap:14px;
+  margin-bottom:14px;
+}
+.charts-sub{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+}
+
+.cc{
+  background:var(--layer1);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:24px 22px 18px;
+  position:relative;overflow:hidden;
+  transition:border-color .25s;
+}
+.cc:hover{border-color:rgba(255,255,255,.1);}
+
+/* top shimmer line */
+.cc::before{
+  content:'';position:absolute;
+  top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--cc-shine,rgba(245,166,35,.3)),transparent);
+}
+.cc[data-shine="teal"]::before{--cc-shine:rgba(0,212,170,.3);}
+.cc[data-shine="pink"]::before{--cc-shine:rgba(255,107,157,.3);}
+.cc[data-shine="blue"]::before{--cc-shine:rgba(77,159,255,.3);}
+.cc[data-shine="purple"]::before{--cc-shine:rgba(167,139,250,.3);}
+
+.cc-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;
+}
+.cc-title{
+  font-size:.78rem;font-weight:600;
+  letter-spacing:.04em;color:var(--text);opacity:.75;
+}
+.cc-badge{
+  font-family:'Space Mono',monospace;
+  font-size:.55rem;letter-spacing:.1em;
+  padding:4px 10px;border-radius:100px;
+  border:1px solid var(--border);
+  color:var(--muted);background:rgba(255,255,255,.03);
+}
+
+.cw{position:relative;}
+
+/* ── FOOTER ── */
+footer{
+  position:relative;z-index:1;
+  border-top:1px solid var(--border);
+  padding:20px 48px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+footer::before{
+  content:'';position:absolute;
+  top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),var(--teal),transparent);
+  opacity:.15;
+}
+.f-left{font-size:.68rem;color:var(--muted);font-weight:300;letter-spacing:.04em;}
+.f-tags{display:flex;gap:8px;}
+.f-tag{
+  font-family:'Space Mono',monospace;
+  font-size:.55rem;letter-spacing:.08em;
+  padding:4px 10px;border-radius:6px;
+  background:var(--layer2);
+  border:1px solid var(--border);
+  color:var(--muted2);
+}
+
+.kpi-desc{margin-top:10px;font-size:.72rem;color:var(--muted);font-weight:300;line-height:1.5;}
+.tab-page{animation:fadeIn .3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.sensor-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:.78rem;}
+.sensor-row:last-child{border-bottom:none;}
+.sensor-row span:first-child{color:var(--muted);}
+.sensor-row span:last-child{font-family:'Space Mono',monospace;font-size:.72rem;}
+.rep-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);}
+.rep-row:last-child{border-bottom:none;}
+.rep-lbl{font-size:.8rem;color:var(--muted);}
+.rep-val{font-family:'Space Mono',monospace;font-size:.85rem;font-weight:700;}
+.rep-val.teal{color:var(--teal);}.rep-val.gold{color:var(--gold);}.rep-val.pink{color:var(--pink);}.rep-val.purple{color:var(--purple);}
+</style>
+</head>
+<body>
+
+<!-- STAR FIELD -->
+<div id="stars"></div>
+
+<!-- GLOW ORBS -->
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <div class="logo">
+    <div class="logo-sun">
+      <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="19" cy="19" r="2" fill="none" stroke="rgba(245,166,35,.4)" stroke-width="1"/>
+        <line x1="19" y1="2" x2="19" y2="7" stroke="rgba(245,166,35,.5)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="19" y1="31" x2="19" y2="36" stroke="rgba(245,166,35,.5)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="2" y1="19" x2="7" y2="19" stroke="rgba(245,166,35,.5)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="31" y1="19" x2="36" y2="19" stroke="rgba(245,166,35,.5)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="6.5" y1="6.5" x2="10" y2="10" stroke="rgba(245,166,35,.4)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="28" y1="28" x2="31.5" y2="31.5" stroke="rgba(245,166,35,.4)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="31.5" y1="6.5" x2="28" y2="10" stroke="rgba(245,166,35,.4)" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="10" y1="28" x2="6.5" y2="31.5" stroke="rgba(245,166,35,.4)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div class="logo-sun-core"></div>
+    </div>
+    <div>
+      <div class="logo-text">Solar<span>Analytics</span></div>
+      <div class="logo-sub">Lazy Evaluation Framework</div>
+    </div>
+  </div>
+
+  <div class="header-center">
+    <div class="nav-pill active" onclick="showTab('dashboard')">Dashboard</div>
+    <div class="nav-pill" onclick="showTab('analytics')">Analytics</div>
+    <div class="nav-pill" onclick="showTab('sensors')">Sensors</div>
+    <div class="nav-pill" onclick="showTab('reports')">Reports</div>
+  </div>
+
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <span id="clock">—</span>
+  </div>
+</header>
+
+<!-- ══ HERO ══ -->
+<div class="hero">
+  <div class="hero-left">
+    <div class="hero-eyebrow">Solar Irradiance Monitor</div>
+    <h1 class="hero-title">Real-Time <span class="hl">Generation</span><br>Analytics</h1>
+    <p class="hero-desc">High-performance lazy-evaluation pipeline processing live photovoltaic sensor data with Haskell's non-strict semantics.</p>
+  </div>
+  <div class="hero-right">
+    <div class="hero-stat">
+      <div class="hs-val" id="h-total">0</div>
+      <div class="hs-lbl">Readings</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hs-val" id="h-energy" style="color:var(--gold)">0.000</div>
+      <div class="hs-lbl">kWh Today</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hs-val" id="h-uptime" style="color:var(--purple)">0s</div>
+      <div class="hs-lbl">Uptime</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<main>
+
+<!-- ════════════════════════════════ TAB: DASHBOARD ════════════════════════════════ -->
+<div id="tab-dashboard" class="tab-page">
+  <div class="sl"><div class="sl-text">What Matters To You</div><div class="sl-line"></div></div>
+  <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi" data-c="teal">
+      <div class="kpi-top"><div class="kpi-icon-wrap">⚡</div><div class="kpi-trend up" id="tr-units">+kWh</div></div>
+      <div class="kpi-val teal" id="v-units">—<span class="kpi-unit">kWh</span></div>
+      <div class="kpi-label">Total Units Generated</div>
+      <div class="kpi-desc">Electricity your solar panels have produced this session</div>
+    </div>
+    <div class="kpi" data-c="gold">
+      <div class="kpi-top"><div class="kpi-icon-wrap">☀</div><div class="kpi-trend fl" id="tr-pw">—</div></div>
+      <div class="kpi-val gold" id="v-pw">—<span class="kpi-unit">kW</span></div>
+      <div class="kpi-label">Current Power Output</div>
+      <div class="kpi-desc">Live electricity being generated right now</div>
+    </div>
+    <div class="kpi" data-c="pink">
+      <div class="kpi-top"><div class="kpi-icon-wrap">₹</div><div class="kpi-trend up">+saving</div></div>
+      <div class="kpi-val pink" id="v-cost">—</div>
+      <div class="kpi-label">Grid Cost Equivalent</div>
+      <div class="kpi-desc">What you'd have paid the grid @ ₹8/unit</div>
+    </div>
+    <div class="kpi" data-c="purple">
+      <div class="kpi-top"><div class="kpi-icon-wrap">💰</div><div class="kpi-trend up">saving!</div></div>
+      <div class="kpi-val purple" id="v-saved">—</div>
+      <div class="kpi-label">Total Amount Saved</div>
+      <div class="kpi-desc">Real money saved vs buying from the grid</div>
+    </div>
+  </div>
+
+  <div class="sl"><div class="sl-text">Time-series Analytics</div><div class="sl-line"></div></div>
+  <div class="charts-main">
+    <div class="cc" data-shine="gold">
+      <div class="cc-header"><div class="cc-title">Irradiance &amp; Power Output — 60 s rolling</div><div class="cc-badge">DUAL AXIS</div></div>
+      <div class="cw"><canvas id="c-main" height="230"></canvas></div>
+    </div>
+    <div class="cc" data-shine="pink">
+      <div class="cc-header"><div class="cc-title">Temperature vs Efficiency</div><div class="cc-badge">LIVE</div></div>
+      <div class="cw"><canvas id="c-eff" height="230"></canvas></div>
+    </div>
+  </div>
+  <div class="charts-sub">
+    <div class="cc" data-shine="purple">
+      <div class="cc-header"><div class="cc-title">Cloud Factor</div><div class="cc-badge">60 s</div></div>
+      <div class="cw"><canvas id="c-cloud" height="140"></canvas></div>
+    </div>
+    <div class="cc" data-shine="teal">
+      <div class="cc-header"><div class="cc-title">Power Trend</div><div class="cc-badge">kW</div></div>
+      <div class="cw"><canvas id="c-pow" height="140"></canvas></div>
+    </div>
+    <div class="cc" data-shine="blue">
+      <div class="cc-header"><div class="cc-title">Energy Accumulation</div><div class="cc-badge">kWh</div></div>
+      <div class="cw"><canvas id="c-eng" height="140"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ TAB: ANALYTICS ════════════════════════════════ -->
+<div id="tab-analytics" class="tab-page" style="display:none">
+  <div class="sl"><div class="sl-text">Deep Analytics</div><div class="sl-line"></div></div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px;">
+    <div class="cc" data-shine="teal" style="grid-column:span 2">
+      <div class="cc-header"><div class="cc-title">Energy Generated vs Grid Cost Saved — Session</div><div class="cc-badge">₹ SAVINGS</div></div>
+      <div class="cw"><canvas id="c-savings" height="240"></canvas></div>
+    </div>
+    <div class="cc" data-shine="gold">
+      <div class="cc-header"><div class="cc-title">Efficiency Gauge</div><div class="cc-badge">LIVE</div></div>
+      <div class="cw" style="height:240px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
+        <div style="position:relative;width:160px;height:160px;">
+          <canvas id="c-gauge" width="160" height="160"></canvas>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div id="gauge-val" style="font-family:'Space Mono',monospace;font-size:1.8rem;font-weight:700;color:var(--gold);line-height:1;">—</div>
+            <div style="font-size:.6rem;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;margin-top:4px;">Efficiency</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+    <div class="cc" data-shine="pink">
+      <div class="cc-header"><div class="cc-title">Hourly Breakdown — Estimated kWh</div><div class="cc-badge">SIMULATED</div></div>
+      <div class="cw"><canvas id="c-hourly" height="200"></canvas></div>
+    </div>
+    <div class="cc" data-shine="purple">
+      <div class="cc-header"><div class="cc-title">Performance Score</div><div class="cc-badge">INDEX</div></div>
+      <div class="cw"><canvas id="c-perf" height="200"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ TAB: SENSORS ════════════════════════════════ -->
+<div id="tab-sensors" class="tab-page" style="display:none">
+  <div class="sl"><div class="sl-text">Sensor Status</div><div class="sl-line"></div></div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px;">
+    <div class="cc sensor-card" data-shine="teal">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div style="width:10px;height:10px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal);animation:livePulse 1.5s infinite;"></div>
+        <div style="font-size:.7rem;font-weight:600;letter-spacing:.12em;color:var(--teal);text-transform:uppercase;">ONLINE</div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:1rem;color:var(--text);margin-bottom:4px;">SIM-01</div>
+      <div style="font-size:.7rem;color:var(--muted);margin-bottom:16px;">Primary Solar Array — Rooftop</div>
+      <div class="sensor-row"><span>Irradiance</span><span id="s-ghi" style="color:var(--gold)">—</span></div>
+      <div class="sensor-row"><span>Power</span><span id="s-pw" style="color:var(--teal)">—</span></div>
+      <div class="sensor-row"><span>Efficiency</span><span id="s-eff" style="color:var(--pink)">—</span></div>
+      <div class="sensor-row"><span>Temperature</span><span id="s-tmp" style="color:var(--blue)">—</span></div>
+      <div class="sensor-row"><span>Cloud Factor</span><span id="s-cf" style="color:var(--purple)">—</span></div>
+      <div class="sensor-row"><span>Last Update</span><span id="s-ts" style="color:var(--muted)">—</span></div>
+    </div>
+
+    <div class="cc sensor-card" data-shine="gold" style="opacity:.55;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div style="width:10px;height:10px;border-radius:50%;background:var(--muted2);"></div>
+        <div style="font-size:.7rem;font-weight:600;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;">OFFLINE</div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:1rem;color:var(--text);margin-bottom:4px;">SIM-02</div>
+      <div style="font-size:.7rem;color:var(--muted);margin-bottom:16px;">Secondary Array — East Wing</div>
+      <div class="sensor-row"><span>Irradiance</span><span style="color:var(--muted)">N/A</span></div>
+      <div class="sensor-row"><span>Power</span><span style="color:var(--muted)">N/A</span></div>
+      <div class="sensor-row"><span>Efficiency</span><span style="color:var(--muted)">N/A</span></div>
+      <div class="sensor-row"><span>Temperature</span><span style="color:var(--muted)">N/A</span></div>
+      <div class="sensor-row"><span>Status</span><span style="color:#ff5252">Disconnected</span></div>
+    </div>
+
+    <div class="cc sensor-card" data-shine="purple" style="opacity:.55;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+        <div style="width:10px;height:10px;border-radius:50%;background:#f5a623;box-shadow:0 0 8px #f5a623;animation:livePulse 2s infinite;"></div>
+        <div style="font-size:.7rem;font-weight:600;letter-spacing:.12em;color:var(--gold);text-transform:uppercase;">STANDBY</div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:1rem;color:var(--text);margin-bottom:4px;">SIM-03</div>
+      <div style="font-size:.7rem;color:var(--muted);margin-bottom:16px;">Backup Array — Garage</div>
+      <div class="sensor-row"><span>Irradiance</span><span style="color:var(--muted)">Paused</span></div>
+      <div class="sensor-row"><span>Power</span><span style="color:var(--muted)">0.000 kW</span></div>
+      <div class="sensor-row"><span>Mode</span><span style="color:var(--gold)">Standby</span></div>
+      <div class="sensor-row"><span>Last Active</span><span style="color:var(--muted)">12:30 UTC</span></div>
+      <div class="sensor-row"><span>Status</span><span style="color:var(--gold)">Awaiting sun</span></div>
+    </div>
+  </div>
+
+  <div class="cc" data-shine="teal">
+    <div class="cc-header"><div class="cc-title">SIM-01 Live Readings — Last 60 seconds</div><div class="cc-badge">ACTIVE SENSOR</div></div>
+    <div class="cw"><canvas id="c-sensor-live" height="180"></canvas></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ TAB: REPORTS ════════════════════════════════ -->
+<div id="tab-reports" class="tab-page" style="display:none">
+  <div class="sl"><div class="sl-text">Session Report</div><div class="sl-line"></div></div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+    <div class="cc" data-shine="gold">
+      <div class="cc-header"><div class="cc-title">Session Summary</div><div class="cc-badge">LIVE</div></div>
+      <div style="display:flex;flex-direction:column;gap:14px;margin-top:4px;">
+        <div class="rep-row"><div class="rep-lbl">⚡ Total Energy Generated</div><div class="rep-val teal" id="r-units">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">☀ Peak Power This Session</div><div class="rep-val gold" id="r-peak">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">₹ Grid Cost Avoided</div><div class="rep-val pink" id="r-cost">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">💰 Net Savings</div><div class="rep-val purple" id="r-saved">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">🕐 Session Duration</div><div class="rep-val" id="r-uptime" style="color:var(--text)">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">📊 Total Readings Logged</div><div class="rep-val" id="r-cnt" style="color:var(--text)">—</div></div>
+      </div>
+    </div>
+
+    <div class="cc" data-shine="teal">
+      <div class="cc-header"><div class="cc-title">Monthly Projection</div><div class="cc-badge">ESTIMATE</div></div>
+      <div style="display:flex;flex-direction:column;gap:14px;margin-top:4px;">
+        <div class="rep-row"><div class="rep-lbl">📅 Projected Monthly Units</div><div class="rep-val teal" id="r-mon-units">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">💸 Projected Monthly Savings</div><div class="rep-val gold" id="r-mon-save">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">📆 Projected Yearly Savings</div><div class="rep-val purple" id="r-yr-save">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">🌱 CO₂ Offset (session)</div><div class="rep-val" id="r-co2" style="color:#5ec98a">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">🔋 Avg Power Per Reading</div><div class="rep-val" id="r-avg" style="color:var(--text)">—</div></div>
+        <div class="rep-row"><div class="rep-lbl">📈 Grid Rate Used</div><div class="rep-val" style="color:var(--muted)">₹8.00 / kWh</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cc" data-shine="pink">
+    <div class="cc-header"><div class="cc-title">Savings Over Time — Cumulative ₹ Saved</div><div class="cc-badge">SESSION</div></div>
+    <div class="cw"><canvas id="c-rep-savings" height="180"></canvas></div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div class="f-left">Solar Analytics · Real-Time Lazy Evaluation Framework · Sensor SIM-01 · Haskell GHC 9.x</div>
+  <div class="f-tags">
+    <span class="f-tag">HASKELL</span>
+    <span class="f-tag">WAI/WARP</span>
+    <span class="f-tag">STM</span>
+    <span class="f-tag">TIMESCALEDB</span>
+    <span class="f-tag">CHART.JS</span>
+  </div>
+</footer>
+
+<script>
+/* ── Stars ── */
+const sc=document.getElementById('stars');
+for(let i=0;i<120;i++){const s=document.createElement('div');const sz=Math.random()*2.5+.5;s.className='star';s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${2+Math.random()*4}s;--delay:${-Math.random()*6}s;--lo:${.05+Math.random()*.1};--hi:${.4+Math.random()*.5}`;sc.appendChild(s);}
+
+/* ── Clock ── */
+function tickClock(){document.getElementById('clock').textContent=new Date().toISOString().replace('T',' ').slice(0,19)+' UTC';}
+tickClock();setInterval(tickClock,1000);
+
+/* ── Tab switching ── */
+function showTab(name){
+  document.querySelectorAll('.tab-page').forEach(p=>p.style.display='none');
+  document.querySelectorAll('.nav-pill').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).style.display='block';
+  event.target.classList.add('active');
+}
+
+/* ── LCG simulation ── */
+let _s=42;
+const lcg=x=>Math.imul(x,1664525)+1013904223|0;
+const norm=x=>(Math.abs(x)%10000)/10000;
+function sim(seed){
+  const r1=lcg(seed),r2=lcg(r1),r3=lcg(r2);
+  const h=Math.abs(seed)%24;
+  const cs=Math.max(0,1000*Math.exp(-Math.pow(h-12,2)/32));
+  const cf=0.3+0.7*norm(r1);
+  const ghi=cs*cf;
+  const amb=25+10*(norm(r2)*2-1);
+  const tmp=amb+ghi*0.03;
+  const eff=Math.max(0.05,0.195+(-0.0045)*(tmp-25)+0.005*norm(r3));
+  const pw=ghi*100*eff/1000;
+  return{ghi,pw,eff,tmp,cf};
+}
+
+/* ── Buffers ── */
+const MAX=60;
+const L=[],Bg=[],Bp=[],Be=[],Bt=[],Bc=[],Ben=[],Bsav=[];
+let energy=0,cnt=0,up=0,prev=null,peakPw=0;
+const RATE=8;
+
+/* ── Chart factory ── */
+const mf={family:"'Space Mono',monospace",size:9};
+const gc='rgba(255,255,255,.04)';
+const ax='rgba(255,255,255,.15)';
+const tip={backgroundColor:'rgba(12,14,26,.95)',borderColor:'rgba(255,255,255,.1)',borderWidth:1,titleColor:'rgba(255,255,255,.5)',bodyColor:'rgba(255,255,255,.85)',titleFont:mf,bodyFont:mf,padding:10};
+
+function mkChart(id,ds,h=230,opts={}){
+  const el=document.getElementById(id);
+  if(!el)return null;
+  el.style.height=h+'px';
+  return new Chart(el,{type:'line',data:{labels:L,datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300,easing:'easeOutCubic'},interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:ax,font:mf,boxWidth:10,padding:14}},tooltip:tip},scales:{x:{ticks:{color:ax,font:mf,maxTicksLimit:6},grid:{color:gc},border:{color:'transparent'}},y:{ticks:{color:ax,font:mf},grid:{color:gc},border:{color:'transparent'}},...(opts.y1?{y1:{...opts.y1,ticks:{color:ax,font:mf},grid:{drawOnChartArea:false},border:{color:'transparent'}}}:{})}}});
+}
+
+/* Dashboard charts */
+const cMain=mkChart('c-main',[
+  {label:'GHI (W/m²)',data:Bg,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.07)',borderWidth:2,pointRadius:0,fill:true,tension:.4,yAxisID:'y'},
+  {label:'Power (kW)',data:Bp,borderColor:'#00d4aa',borderWidth:1.5,pointRadius:0,fill:false,tension:.4,yAxisID:'y1',borderDash:[5,4]}
+],230,{y1:{type:'linear',display:true,position:'right'}});
+
+const cEff=mkChart('c-eff',[
+  {label:'Efficiency (%)',data:Be,borderColor:'#ff6b9d',backgroundColor:'rgba(255,107,157,.07)',borderWidth:2,pointRadius:0,fill:true,tension:.4,yAxisID:'y'},
+  {label:'Temp (°C)',data:Bt,borderColor:'rgba(77,159,255,.7)',borderWidth:1.2,pointRadius:0,fill:false,tension:.4,yAxisID:'y1',borderDash:[3,3]}
+],230,{y1:{type:'linear',display:true,position:'right'}});
+
+const cCloud=mkChart('c-cloud',[{label:'Cloud Factor',data:Bc,borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.08)',borderWidth:1.5,pointRadius:0,fill:true,tension:.4}],140);
+const cPow=mkChart('c-pow',[{label:'Power (kW)',data:[...Bp],borderColor:'#00d4aa',backgroundColor:'rgba(0,212,170,.07)',borderWidth:1.5,pointRadius:0,fill:true,tension:.4}],140);
+const cEng=mkChart('c-eng',[{label:'Energy (kWh)',data:Ben,borderColor:'#4d9fff',backgroundColor:'rgba(77,159,255,.08)',borderWidth:1.5,pointRadius:0,fill:true,tension:.4}],140);
+
+/* Analytics charts */
+const cSavings=mkChart('c-savings',[
+  {label:'Energy (kWh)',data:Ben,borderColor:'#00d4aa',backgroundColor:'rgba(0,212,170,.07)',borderWidth:2,pointRadius:0,fill:true,tension:.4,yAxisID:'y'},
+  {label:'Savings (₹)',data:Bsav,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.06)',borderWidth:2,pointRadius:0,fill:false,tension:.4,yAxisID:'y1',borderDash:[4,3]}
+],240,{y1:{type:'linear',display:true,position:'right'}});
+
+/* Hourly bar chart */
+const hoursLabels=['6am','7am','8am','9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm'];
+const hoursData=[0.1,0.4,1.2,2.8,4.5,5.8,6.2,5.9,4.8,3.2,1.8,0.7,0.2];
+const cHourly=new Chart(document.getElementById('c-hourly'),{type:'bar',data:{labels:hoursLabels,datasets:[{label:'kWh per Hour',data:hoursData,backgroundColor:'rgba(255,107,157,.25)',borderColor:'#ff6b9d',borderWidth:1.5,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:ax,font:mf,boxWidth:10}},tooltip:tip},scales:{x:{ticks:{color:ax,font:mf},grid:{color:gc},border:{color:'transparent'}},y:{ticks:{color:ax,font:mf},grid:{color:gc},border:{color:'transparent'}}}}});
+
+/* Performance radar */
+const cPerf=new Chart(document.getElementById('c-perf'),{type:'radar',data:{labels:['Irradiance','Power','Efficiency','Uptime','Savings','CO₂ Offset'],datasets:[{label:'Performance Index',data:[85,72,90,100,68,80],backgroundColor:'rgba(167,139,250,.15)',borderColor:'#a78bfa',borderWidth:2,pointBackgroundColor:'#a78bfa',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:ax,font:mf,boxWidth:10}},tooltip:tip},scales:{r:{ticks:{color:ax,font:{...mf,size:8},backdropColor:'transparent'},grid:{color:'rgba(255,255,255,.07)'},pointLabels:{color:ax,font:mf},angleLines:{color:'rgba(255,255,255,.06)'}}}}});
+
+/* Sensor live chart */
+const cSensorLive=mkChart('c-sensor-live',[
+  {label:'GHI (W/m²)',data:Bg,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,.07)',borderWidth:2,pointRadius:0,fill:true,tension:.4,yAxisID:'y'},
+  {label:'Power (kW)',data:Bp,borderColor:'#00d4aa',borderWidth:1.5,pointRadius:0,fill:false,tension:.4,yAxisID:'y1'}
+],180,{y1:{type:'linear',display:true,position:'right'}});
+
+/* Report savings chart */
+const cRepSavings=mkChart('c-rep-savings',[{label:'Cumulative Savings (₹)',data:Bsav,borderColor:'#ff6b9d',backgroundColor:'rgba(255,107,157,.08)',borderWidth:2,pointRadius:0,fill:true,tension:.4}],180);
+
+/* Gauge (doughnut) */
+const gaugeChart=new Chart(document.getElementById('c-gauge'),{type:'doughnut',data:{datasets:[{data:[0,100],backgroundColor:['#f5a623','rgba(255,255,255,.05)'],borderWidth:0,circumference:270,rotation:225}]},options:{responsive:false,cutout:'80%',plugins:{legend:{display:false},tooltip:{enabled:false}}}});
+
+/* ── Helpers ── */
+const push=(a,v)=>{a.push(v);if(a.length>MAX)a.shift();};
+const fmt=(v,d=1)=>isNaN(v)?'—':v.toFixed(d);
+function fmtTime(s){if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m '+s%60+'s';return Math.floor(s/3600)+'h '+Math.floor((s%3600)/60)+'m';}
+
+function setKPI(id,val,unit='',cls=''){
+  const el=document.getElementById(id);if(!el)return;
+  const keep=['gold','teal','pink','blue','purple','warn','danger'];
+  const base=keep.find(c=>el.classList.contains(c))||'';
+  el.className='kpi-val'+(cls?' '+cls:base?' '+base:'');
+  el.innerHTML=val+'<span class="kpi-unit">'+unit+'</span>';
+}
+function setTrend(id,curr,p){
+  const el=document.getElementById(id);if(!el)return;
+  if(p===null){el.className='kpi-trend fl';el.textContent='—';return;}
+  const d=curr-p;
+  if(Math.abs(d)<0.001){el.className='kpi-trend fl';el.textContent='±0';}
+  else if(d>0){el.className='kpi-trend up';el.textContent='▲ +'+Math.abs(d).toFixed(1);}
+  else{el.className='kpi-trend dn';el.textContent='▼ −'+Math.abs(d).toFixed(1);}
+}
+function setText(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+
+/* ── Main tick ── */
+function tick(){
+  _s=lcg(_s);
+  const r=sim(_s+Math.floor(Date.now()/1000));
+  cnt++;up++;
+  energy+=r.pw/3600;
+  if(r.pw>peakPw)peakPw=r.pw;
+  const gridCost=+(energy*RATE).toFixed(2);
+  const co2=+(energy*0.82).toFixed(3); // kg CO2 offset (India grid factor)
+
+  const ts=new Date().toISOString().slice(11,19);
+  push(L,ts);push(Bg,r.ghi);push(Bp,r.pw);push(Be,r.eff*100);
+  push(Bt,r.tmp);push(Bc,r.cf);push(Ben,+energy.toFixed(5));push(Bsav,gridCost);
+  if(cPow)cPow.data.datasets[0].data=[...Bp];
+
+  /* ── Dashboard KPIs ── */
+  setKPI('v-units',fmt(energy,4),'kWh','teal');
+  const pwCls=r.pw>10?'gold':r.pw>4?'warn':'danger';
+  setKPI('v-pw',fmt(r.pw,3),'kW',pwCls);
+  setKPI('v-cost','₹ '+fmt(gridCost,2),'','pink');
+  setKPI('v-saved','₹ '+fmt(gridCost,2),'','purple');
+  setTrend('tr-pw',r.pw,prev?prev.pw:null);
+
+  /* ── Hero ── */
+  setText('h-total',cnt);
+  setText('h-energy',fmt(energy,3));
+  setText('h-uptime',fmtTime(up));
+
+  /* ── Gauge (analytics) ── */
+  const effPct=+(r.eff*100).toFixed(1);
+  gaugeChart.data.datasets[0].data=[effPct,100-effPct];
+  gaugeChart.update('none');
+  setText('gauge-val',effPct+'%');
+
+  /* ── Sensors tab ── */
+  setText('s-ghi',fmt(r.ghi,1)+' W/m²');
+  setText('s-pw',fmt(r.pw,3)+' kW');
+  setText('s-eff',fmt(r.eff*100,2)+'%');
+  setText('s-tmp',fmt(r.tmp,1)+'°C');
+  setText('s-cf',fmt(r.cf,3));
+  setText('s-ts',ts+' UTC');
+
+  /* ── Reports tab ── */
+  setText('r-units',fmt(energy,4)+' kWh');
+  setText('r-peak',fmt(peakPw,3)+' kW');
+  setText('r-cost','₹ '+fmt(gridCost,2));
+  setText('r-saved','₹ '+fmt(gridCost,2));
+  setText('r-uptime',fmtTime(up));
+  setText('r-cnt',cnt+' readings');
+  const perSec=energy/Math.max(up,1);
+  const monEst=perSec*86400*30;
+  setText('r-mon-units',fmt(monEst,2)+' kWh');
+  setText('r-mon-save','₹ '+fmt(monEst*RATE,2));
+  setText('r-yr-save','₹ '+fmt(monEst*RATE*12,2));
+  setText('r-co2',fmt(co2,3)+' kg');
+  setText('r-avg',fmt(energy/Math.max(cnt,1)*1000,2)+' Wh');
+
+  /* ── Charts update ── */
+  if(cMain)cMain.update();
+  if(cEff)cEff.update();
+  if(cCloud)cCloud.update();
+  if(cPow)cPow.update();
+  if(cEng)cEng.update();
+  if(cSavings)cSavings.update();
+  if(cSensorLive)cSensorLive.update();
+  if(cRepSavings)cRepSavings.update();
+
+  prev=r;
+}
+
+setInterval(tick,1000);tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+cabal-version:      3.0
+name:               solar-analytics
+version:            1.0.0
+synopsis:           Real-time Solar Irradiance and Generation Analytics
+description:
+  A high-performance lazy-evaluation framework for solar irradiance analytics,
+  built in Haskell. Demonstrates lazy streams, STM-based concurrency, and
+  RESTful JSON APIs over Warp.
+license:            MIT
+author:             Solar Analytics Team
+maintainer:         dev@solar-analytics.io
+build-type:         Simple
+
+executable solar-analytics
+  main-is:          Main.hs
+  other-modules:    SolarSimulator
+                  , LazyPipeline
+                  , Database
+  build-depends:
+      base          >= 4.14  && < 5
+    , aeson         >= 2.0
+    , wai           >= 3.2
+    , warp          >= 3.3
+    , http-types    >= 0.12
+    , stm           >= 2.5
+    , time          >= 1.9
+    , bytestring    >= 0.11
+    , text          >= 1.2
+  hs-source-dirs:   .
+  default-language: Haskell2010
+  ghc-options:      -O2 -Wall -threaded -rtsopts -with-rtsopts=-N
